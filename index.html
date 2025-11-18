@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Danish Orbital Typewriter - Smart Layout</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background-color: #050505;
+            color: #f0f0f0;
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            cursor: crosshair;
+            user-select: none;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 0px; }
+
+        .key {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border: 1px solid #333;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            transition: all 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            background: #0a0a0a;
+            box-shadow: 0 0 0 rgba(255,255,255,0);
+            z-index: 10;
+        }
+
+        .key:hover {
+            border-color: #fff;
+            background: #fff;
+            color: #000;
+            box-shadow: 0 0 15px rgba(255,255,255,0.5);
+            transform: scale(1.2);
+            z-index: 20;
+            cursor: pointer;
+        }
+
+        .key:active {
+            transform: scale(0.95);
+        }
+
+        /* Updated Control Keys Styling */
+        .control-group {
+            position: absolute;
+            bottom: 8%;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            z-index: 50;
+        }
+
+        .control-key {
+            position: relative;
+            width: auto;
+            padding: 0 25px;
+            border-radius: 30px;
+            height: 45px;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            background: #111;
+            border: 1px solid #333;
+            color: #888;
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+
+        .control-key:hover {
+            border-color: #fff;
+            color: #fff;
+            background: #222;
+        }
+        
+        .space-key {
+            min-width: 120px;
+            border-color: #444;
+            color: #ddd;
+        }
+        .space-key:hover {
+            background: #fff;
+            color: #000;
+            box-shadow: 0 0 20px rgba(255,255,255,0.3);
+        }
+
+        .orbit {
+            position: absolute;
+            border-radius: 50%;
+            border: 1px solid rgba(255,255,255,0.05);
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        #center-display-container {
+            position: absolute;
+            z-index: 50;
+            width: 280px;
+            height: 280px;
+            border-radius: 50%;
+            display: flex;
+            flex-col: column;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.5s ease;
+        }
+
+        #center-display-container:hover {
+            background: radial-gradient(circle, #1a1a1a 0%, transparent 70%);
+        }
+
+        #display-area {
+            font-family: 'Space Mono', monospace;
+            transition: color 0.3s ease;
+            cursor: pointer;
+        }
+
+        .blink-caret {
+            animation: blink 1s step-end infinite;
+            border-right: 2px solid #fff;
+        }
+
+        @keyframes blink {
+            50% { border-color: transparent; }
+        }
+
+        /* Suggestions Styling */
+        #suggestions-bar {
+            display: flex;
+            gap: 8px;
+            height: 30px;
+            margin-top: 15px;
+            justify-content: center;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            pointer-events: none;
+        }
+        #suggestions-bar.visible {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .suggestion-chip {
+            background: #222;
+            border: 1px solid #444;
+            color: #aaa;
+            padding: 2px 12px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .suggestion-chip:hover {
+            background: #fff;
+            color: #000;
+            border-color: #fff;
+        }
+        .suggestion-chip.primary {
+            border-color: #666;
+            color: #fff;
+        }
+
+        #toast {
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        #toast.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .bg-grain {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.05'/%3E%3C/svg%3E");
+            pointer-events: none;
+            z-index: 0;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col items-center justify-center relative">
+
+    <div class="bg-grain"></div>
+
+    <!-- Main Interface -->
+    <div id="interface-container" class="relative w-[800px] h-[800px] flex items-center justify-center">
+        
+        <!-- Orbits -->
+        <div class="orbit w-[300px] h-[300px]"></div>
+        <div class="orbit w-[500px] h-[500px]"></div>
+
+        <!-- Keys Layer -->
+        <div id="keys-layer" class="absolute inset-0 pointer-events-none"></div>
+
+        <!-- Central Display & Suggestions -->
+        <div id="center-display-container">
+            
+            <!-- Action Tooltip -->
+            <div class="absolute top-10 opacity-0 hover:opacity-50 text-[10px] tracking-widest uppercase transition-opacity text-gray-500">
+                Click text to copy
+            </div>
+
+            <!-- Main Text Output -->
+            <div class="w-[220px] h-[80px] flex items-center justify-center overflow-hidden relative z-50" onclick="copyText()">
+                <p id="display-area" class="text-2xl md:text-3xl text-center break-words leading-tight select-none hover:text-white">
+                    <span id="text-content"></span><span class="blink-caret">&nbsp;</span>
+                </p>
+            </div>
+
+            <!-- Predictive Suggestions -->
+            <div id="suggestions-bar">
+                <!-- Chips injected via JS -->
+            </div>
+
+            <!-- Char Count -->
+            <div class="absolute bottom-12 text-[10px] text-gray-700 font-mono tracking-widest">
+                <span id="char-count">0</span> CHARS
+            </div>
+        </div>
+
+        <!-- Control Cluster -->
+        <div class="control-group">
+            <button onclick="deleteChar()" class="control-key hover:text-red-400 hover:border-red-900">Backspace</button>
+            <button onclick="handleKey('SPACE')" class="control-key space-key">SPACE</button>
+            <button onclick="clearText()" class="control-key">Clear</button>
+        </div>
+    </div>
+
+    <!-- Notification -->
+    <div id="toast" class="fixed bottom-10 px-6 py-2 bg-white text-black rounded-full text-sm font-bold tracking-widest uppercase shadow-[0_0_20px_rgba(255,255,255,0.3)] z-50">
+        Copied to Clipboard
+    </div>
+
+    <script>
+        // --- Data: Danish Common Words Dictionary ---
+        const danishDictionary = [
+            "jeg", "er", "det", "du", "ikke", "at", "en", "og", "har", "vi", 
+            "til", "på", "hvad", "skal", "men", "som", "mig", "dig", "sig", 
+            "den", "der", "de", "være", "kan", "vil", "komme", "se", "her", 
+            "nu", "fra", "om", "ja", "nej", "min", "din", "hans", "hendes", 
+            "vores", "jeres", "deres", "hvor", "når", "hvem", "hvis", "godt", 
+            "man", "bliver", "blev", "kunne", "ville", "skulle", "må", "burde", 
+            "gøre", "tid", "dag", "år", "aften", "nat", "hej", "farvel", "tak",
+            "mange", "meget", "måske", "hvorfor", "hvordan", "altid", "aldrig",
+            "nogen", "noget", "intet", "ingen", "alle", "alt", "sammen", "stadig",
+            "lige", "kun", "selv", "hele", "også", "under", "over", "efter", "fordi"
+        ];
+
+        // --- Super Intelligent Layout Configuration ---
+        
+        // INNER RING (Radius 150):
+        // These are the TOP 10 most used letters in Danish.
+        // They are arranged in a specific sequence to maximize "bigram flow".
+        // Sequence: E - N - D - A - L - G - I - S - T - R
+        // Connections: EN, ND, DA, AL, GL (Glad), IG (Dig), IS (Vis), ST, TR, RE
+        // This creates a chain where common pairs are adjacent.
+        const innerRingChars = ['E', 'N', 'D', 'A', 'L', 'G', 'I', 'S', 'T', 'R'];
+        
+        // OUTER RING (Radius 250):
+        // The remaining letters, sorted by general frequency.
+        // High value letters (K, V, M, F) are placed at the start (Top/North) 
+        // to be closest to 'E' and the user's likely resting position.
+        const outerRingChars = ['K', 'V', 'M', 'F', 'U', 'H', 'B', 'P', 'Ø', 'Å', 'Æ', 'Y', 'J', 'C', 'W', 'Z', 'X', 'Q'];
+
+        const innerRadius = 150;
+        const outerRadius = 250;
+        
+        const container = document.getElementById('keys-layer');
+        const textContent = document.getElementById('text-content');
+        const charCount = document.getElementById('char-count');
+        const toast = document.getElementById('toast');
+        const suggestionsBar = document.getElementById('suggestions-bar');
+
+        let currentText = "";
+
+        function init() {
+            createRing(innerRingChars, innerRadius);
+            createRing(outerRingChars, outerRadius);
+        }
+
+        function createRing(chars, radius) {
+            const total = chars.length;
+            const angleIncrement = (2 * Math.PI) / total;
+            // Start angle -PI/2 puts the first item at 12 o'clock (Top)
+            const startAngle = -Math.PI / 2; 
+
+            chars.forEach((char, index) => {
+                const angle = startAngle + (index * angleIncrement);
+                const x = radius * Math.cos(angle);
+                const y = radius * Math.sin(angle);
+                createKey(char, x, y);
+            });
+        }
+
+        function createKey(char, x, y) {
+            const btn = document.createElement('button');
+            btn.className = 'key pointer-events-auto';
+            btn.textContent = char;
+            btn.style.left = '50%';
+            btn.style.top = '50%';
+            btn.style.transform = `translate(calc(-50% + ${x}px), calc(-50% + ${y}px))`;
+            btn.onclick = () => handleKey(char);
+            container.appendChild(btn);
+        }
+
+        // --- Core Logic ---
+        function handleKey(char) {
+            if (char === 'SPACE') {
+                currentText += ' ';
+            } else {
+                currentText += char;
+            }
+            updateDisplay();
+            updateSuggestions();
+        }
+
+        function deleteChar() {
+            currentText = currentText.slice(0, -1);
+            updateDisplay();
+            updateSuggestions();
+        }
+
+        function clearText() {
+            currentText = "";
+            updateDisplay();
+            updateSuggestions();
+        }
+
+        function updateDisplay() {
+            textContent.textContent = currentText;
+            charCount.textContent = currentText.length;
+            
+            // Subtle pulse
+            textContent.animate([
+                { opacity: 0.8 },
+                { opacity: 1 }
+            ], { duration: 100 });
+        }
+
+        // --- Predictive Text Engine ---
+        function updateSuggestions() {
+            const words = currentText.split(' ');
+            const lastWord = words[words.length - 1];
+
+            suggestionsBar.innerHTML = ''; 
+            suggestionsBar.classList.remove('visible');
+
+            if (!lastWord || lastWord.length < 1) return;
+
+            const matches = danishDictionary.filter(word => 
+                word.toUpperCase().startsWith(lastWord.toUpperCase()) && 
+                word.toUpperCase() !== lastWord.toUpperCase()
+            ).slice(0, 3);
+
+            if (matches.length > 0) {
+                matches.forEach((match, index) => {
+                    const chip = document.createElement('div');
+                    chip.className = `suggestion-chip ${index === 0 ? 'primary' : ''}`;
+                    chip.textContent = match;
+                    chip.onclick = (e) => {
+                        e.stopPropagation(); 
+                        acceptSuggestion(match);
+                    };
+                    suggestionsBar.appendChild(chip);
+                });
+                suggestionsBar.classList.add('visible');
+            }
+        }
+
+        function acceptSuggestion(word) {
+            const words = currentText.split(' ');
+            words.pop(); 
+            words.push(word.toUpperCase()); 
+            currentText = words.join(' ') + ' '; 
+            updateDisplay();
+            updateSuggestions(); 
+        }
+
+        // --- Clipboard ---
+        function copyText() {
+            if (currentText.length === 0) return;
+            
+            const textarea = document.createElement('textarea');
+            textarea.value = currentText;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            textarea.style.left = '-9999px';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast();
+            } catch (err) {
+                console.error(err);
+            }
+            document.body.removeChild(textarea);
+        }
+
+        function showToast() {
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 2000);
+        }
+
+        // --- Keyboard Support ---
+        document.addEventListener('keydown', (e) => {
+            const key = e.key.toUpperCase();
+            if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+            if (innerRingChars.includes(key) || outerRingChars.includes(key)) {
+                handleKey(key);
+                highlightKey(key);
+            } else if (e.key === ' ') {
+                e.preventDefault(); 
+                handleKey('SPACE');
+                highlightControl('SPACE');
+            } else if (e.key === 'Backspace') {
+                deleteChar();
+                highlightControl('BACKSPACE');
+            } else if (e.key === 'Escape') {
+                clearText();
+                highlightControl('CLEAR');
+            }
+        });
+
+        function highlightKey(char) {
+            const keys = Array.from(document.querySelectorAll('.key'));
+            const target = keys.find(k => k.textContent === char);
+            if (target) {
+                target.style.background = '#fff';
+                target.style.color = '#000';
+                target.style.transform = target.style.transform + ' scale(1.2)';
+                setTimeout(() => {
+                    target.style.background = '';
+                    target.style.color = '';
+                    target.style.transform = target.style.transform.replace(' scale(1.2)', '');
+                }, 150);
+            }
+        }
+
+        function highlightControl(text) {
+             const keys = Array.from(document.querySelectorAll('.control-key'));
+             const target = keys.find(k => k.textContent.toUpperCase().includes(text));
+             if(target) {
+                 target.style.background = '#fff';
+                 target.style.color = '#000';
+                 setTimeout(() => {
+                     target.style.background = '';
+                     target.style.color = '';
+                 }, 150);
+             }
+        }
+
+        init();
+    </script>
+</body>
+</html>
